@@ -188,9 +188,54 @@ function splitIntoChunks(text, maxLen = 180) {
   return chunks;
 }
 
+function speakWithBrowserVoice(cleanText, onStateChange) {
+  const viVoice = getVietnameseVoice();
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      const utterance = new SpeechSynthesisUtterance(cleanText);
+      if (viVoice) {
+        utterance.voice = viVoice;
+      }
+      utterance.lang = viVoice?.lang || 'vi-VN';
+      utterance.rate = 0.95;
+      utterance.pitch = 1.02;
+
+      isSpeakingPaused = true;
+      onStateChange?.(true);
+
+      utterance.onend = () => {
+        isSpeakingPaused = false;
+        onStateChange?.(false);
+      };
+      utterance.onerror = () => {
+        isSpeakingPaused = false;
+        onStateChange?.(false, 'Trình duyệt chưa hỗ trợ đọc Tiếng Việt.');
+      };
+
+      window.speechSynthesis.speak(utterance);
+      return true;
+    } catch {
+      isSpeakingPaused = false;
+    }
+  }
+  return false;
+}
+
 function playFallbackAudioTTS(cleanText, onStateChange) {
   const chunks = splitIntoChunks(cleanText, 160);
   let idx = 0;
+
+  if (!currentAudio) {
+    currentAudio = new Audio();
+  }
+  const audio = currentAudio;
+
+  const fallbackToBrowser = () => {
+    if (!speakWithBrowserVoice(cleanText, onStateChange)) {
+      isSpeakingPaused = false;
+      onStateChange?.(false, 'Không phát được giọng đọc. Bé kiểm tra lại kết nối mạng nhé!');
+    }
+  };
 
   const playNextChunk = () => {
     if (idx >= chunks.length) {
@@ -199,44 +244,23 @@ function playFallbackAudioTTS(cleanText, onStateChange) {
       return;
     }
     const q = encodeURIComponent(chunks[idx]);
-    const audio = new Audio(`/api/tts?q=${q}`);
-    currentAudio = audio;
+    audio.src = `/api/tts?q=${q}`;
 
     audio.onended = () => {
       idx += 1;
       playNextChunk();
     };
     audio.onerror = () => {
-      currentAudio = null;
-      // Secondary fallback: try native browser Vietnamese voice if /api/tts is unavailable
-      const viVoice = getVietnameseVoice();
-      if (viVoice && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        try {
-          const utterance = new SpeechSynthesisUtterance(cleanText);
-          utterance.voice = viVoice;
-          utterance.lang = viVoice.lang || 'vi-VN';
-          utterance.rate = 0.95;
-          utterance.onend = () => {
-            isSpeakingPaused = false;
-            onStateChange?.(false);
-          };
-          utterance.onerror = () => {
-            isSpeakingPaused = false;
-            onStateChange?.(false);
-          };
-          window.speechSynthesis.speak(utterance);
-          return;
-        } catch {
-          // fall through
-        }
-      }
-      isSpeakingPaused = false;
-      onStateChange?.(false, 'Không phát được giọng đọc. Bé kiểm tra lại kết nối mạng nhé!');
+      fallbackToBrowser();
     };
-    audio.play().catch(() => {
-      isSpeakingPaused = false;
-      currentAudio = null;
-      onStateChange?.(false, 'Trình duyệt đang chặn tự phát âm thanh. Bé bấm lại nút Nghe đọc nhé!');
+    audio.play().catch((err) => {
+      if (err?.name === 'AbortError') return;
+      if (err?.name === 'NotAllowedError') {
+        isSpeakingPaused = false;
+        onStateChange?.(false, 'Trình duyệt đang chặn tự phát âm thanh. Bé bấm lại nút Nghe đọc nhé!');
+        return;
+      }
+      fallbackToBrowser();
     });
   };
 
@@ -258,12 +282,13 @@ export function stopSpeaking() {
   isSpeakingPaused = false;
   if (currentAudio) {
     try {
+      currentAudio.onended = null;
+      currentAudio.onerror = null;
       currentAudio.pause();
-      currentAudio.src = '';
+      currentAudio.removeAttribute('src');
     } catch {
       // ignore
     }
-    currentAudio = null;
   }
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     try {

@@ -5,24 +5,34 @@ export default async function handler(req, res) {
     return;
   }
 
-  try {
-    const ttsUrl = `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=vi&q=${encodeURIComponent(text)}`;
-    const upstream = await fetch(ttsUrl, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0'
+  const encoded = encodeURIComponent(text);
+  const endpoints = [
+    `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=vi&q=${encoded}`,
+    `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=vi&q=${encoded}`
+  ];
+
+  for (const ttsUrl of endpoints) {
+    try {
+      const upstream = await fetch(ttsUrl, {
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
+          Accept: 'audio/mpeg,audio/*;q=0.9,*/*;q=0.8'
+        }
+      });
+
+      const contentType = upstream.headers.get('content-type') || '';
+      if (upstream.ok && contentType.includes('audio')) {
+        const arrayBuffer = await upstream.arrayBuffer();
+        res.setHeader('Content-Type', 'audio/mpeg');
+        res.setHeader('Cache-Control', 'public, s-maxage=86400, max-age=86400');
+        res.status(200).send(Buffer.from(arrayBuffer));
+        return;
       }
-    });
-
-    if (!upstream.ok) {
-      res.status(upstream.status).send('TTS upstream error');
-      return;
+    } catch {
+      // try next endpoint
     }
-
-    const arrayBuffer = await upstream.arrayBuffer();
-    res.setHeader('Content-Type', 'audio/mpeg');
-    res.setHeader('Cache-Control', 'public, s-maxage=86400, max-age=86400');
-    res.status(200).send(Buffer.from(arrayBuffer));
-  } catch {
-    res.status(500).send('TTS proxy error');
   }
+
+  res.status(502).send('TTS upstream unavailable');
 }
