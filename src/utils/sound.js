@@ -255,12 +255,15 @@ function playFallbackAudioTTS(cleanText, onStateChange) {
     };
     audio.play().catch((err) => {
       if (err?.name === 'AbortError') return;
-      if (err?.name === 'NotAllowedError') {
-        isSpeakingPaused = false;
-        onStateChange?.(false, 'Trình duyệt đang chặn tự phát âm thanh. Bé bấm lại nút Nghe đọc nhé!');
+      // Always try browser SpeechSynthesis fallback before showing any error
+      if (speakWithBrowserVoice(cleanText, onStateChange)) {
         return;
       }
-      fallbackToBrowser();
+      isSpeakingPaused = false;
+      onStateChange?.(
+        false,
+        `Không phát được giọng đọc (${err?.name || 'Error'}). Bé thử bấm lại nút Nghe đọc nhé!`
+      );
     });
   };
 
