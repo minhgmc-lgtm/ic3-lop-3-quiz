@@ -207,8 +207,30 @@ function playFallbackAudioTTS(cleanText, onStateChange) {
       playNextChunk();
     };
     audio.onerror = () => {
-      isSpeakingPaused = false;
       currentAudio = null;
+      // Secondary fallback: try native browser Vietnamese voice if /api/tts is unavailable
+      const viVoice = getVietnameseVoice();
+      if (viVoice && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          const utterance = new SpeechSynthesisUtterance(cleanText);
+          utterance.voice = viVoice;
+          utterance.lang = viVoice.lang || 'vi-VN';
+          utterance.rate = 0.95;
+          utterance.onend = () => {
+            isSpeakingPaused = false;
+            onStateChange?.(false);
+          };
+          utterance.onerror = () => {
+            isSpeakingPaused = false;
+            onStateChange?.(false);
+          };
+          window.speechSynthesis.speak(utterance);
+          return;
+        } catch {
+          // fall through
+        }
+      }
+      isSpeakingPaused = false;
       onStateChange?.(false, 'Không phát được giọng đọc. Bé kiểm tra lại kết nối mạng nhé!');
     };
     audio.play().catch(() => {
