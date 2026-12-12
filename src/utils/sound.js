@@ -222,7 +222,7 @@ function speakWithBrowserVoice(cleanText, onStateChange) {
 }
 
 function playFallbackAudioTTS(cleanText, onStateChange) {
-  const chunks = splitIntoChunks(cleanText, 160);
+  const chunks = splitIntoChunks(cleanText, 600);
   let idx = 0;
 
   if (!currentAudio) {

@@ -1,8 +1,49 @@
+import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
+
+async function synthesizeWithEdgeTTS(text) {
+  const tts = new MsEdgeTTS();
+  await tts.setMetadata('vi-VN-HoaiMyNeural', OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+  const { audioStream } = tts.toStream(text);
+
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    audioStream.on('data', (chunk) => chunks.push(chunk));
+    audioStream.on('end', () => {
+      try {
+        tts.close();
+      } catch {
+        // ignore
+      }
+      resolve(Buffer.concat(chunks));
+    });
+    audioStream.on('error', (err) => {
+      try {
+        tts.close();
+      } catch {
+        // ignore
+      }
+      reject(err);
+    });
+  });
+}
+
 export default async function handler(req, res) {
   const text = (req.query?.q || '').toString().trim();
   if (!text) {
     res.status(400).send('Missing q parameter');
     return;
+  }
+
+  try {
+    const buffer = await synthesizeWithEdgeTTS(text);
+    if (buffer && buffer.length > 0) {
+      res.setHeader('Content-Type', 'audio/mpeg');
+      res.setHeader('Cache-Control', 'public, s-maxage=86400, max-age=86400');
+      res.status(200).send(buffer);
+      return;
+    }
+  } catch {
+    // fall through to backup endpoints
   }
 
   const encoded = encodeURIComponent(text);
