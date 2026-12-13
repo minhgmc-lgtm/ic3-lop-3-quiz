@@ -291,12 +291,6 @@ export default function App() {
                   <button type="button" className="primary-btn" onClick={startRandom10}>
                     <Play size={20} fill="currentColor" /> Thi thử 10 câu ngay
                   </button>
-                  <button type="button" className="secondary-btn" onClick={() => startPart(1)}>
-                    <BookOpen size={18} /> Phần 1 (30 câu)
-                  </button>
-                  <button type="button" className="secondary-btn" onClick={() => startPart(2)}>
-                    <BookOpen size={18} /> Phần 2 (17 câu)
-                  </button>
                   {mistakeIds.length > 0 && (
                     <button
                       type="button"
@@ -310,32 +304,6 @@ export default function App() {
               </div>
               <div className="hero-art">
                 <img src="/images/mascot.jpg" alt="Cú Bi Bi" className="hero-mascot" />
-              </div>
-            </section>
-
-            {/* BADGES CABINET */}
-            <section className="badges-section">
-              <div className="section-heading">
-                <h2>
-                  <Award size={22} color="#D97706" /> Tủ Huy Hiệu của bé
-                </h2>
-              </div>
-              <div className="badges-grid">
-                {BADGES.map((b) => {
-                  const unlocked = b.check(masteredIds);
-                  return (
-                    <div
-                      key={b.id}
-                      className={`badge-card ${unlocked ? 'unlocked' : 'locked'}`}
-                    >
-                      <span className="badge-emoji">{b.icon}</span>
-                      <div>
-                        <div className="badge-title">{b.title}</div>
-                        <div className="badge-desc">{b.desc}</div>
-                      </div>
-                    </div>
-                  );
-                })}
               </div>
             </section>
 
